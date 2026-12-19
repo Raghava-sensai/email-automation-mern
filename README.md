@@ -1,177 +1,124 @@
-# Cloudflare Email Automation MVP
+# Email Automation Platform (MERN)
 
-Runnable MVP for accepting product events, deduplicating/cooling them down, queueing email jobs, rendering event-specific templates, and sending through a provider abstraction.
+Multi-server-ready **MERN (MongoDB, Express.js, React + Vite, Node.js)** platform for managing HTML email templates, event-to-template trigger rules, live previews, test events, and delivery logs.
 
-## What Works
+## Architecture & Core Workflows
 
-- `GET /health`
-- `POST /auth/login`
-- `GET /auth/me`
-- `GET /users`
-- `POST /users`
-- `POST /events`
-- TypeScript payload validation
-- Supported/removed trigger enforcement
-- KV-backed deduplication and cooldown
-- Cloudflare Queue producer and consumer
-- Console email provider for local development
-- Gmail OAuth2 provider mode for real email delivery
-- Optional D1 audit logs for event and send status
+- **Backend (`server/`)**: Node.js, Express 4, Mongoose 8, Zod validation, Helmet, CORS (multi-origin via `CLIENT_URL`), Morgan, and Nodemailer (auto-cached Ethereal test inbox or real SMTP via `.env`). `app.js` is separated from `server.js` so Supertest imports `app` directly without port conflicts.
+- **Frontend (`client/`)**: React 18, Vite 6, centralized `fetch` API client (`VITE_API_BASE_URL`) with normalized error handling.
+- **Testing (`server/tests/api.test.js`)**: Vitest + Supertest integration suite with mocked `emailService` and `mongodb-memory-server` fallback.
 
-## Run Locally
+```text
+.
+├── client/          # React + Vite dashboard
+│   ├── src/api/client.js
+│   ├── src/components/
+│   └── src/pages/   # Dashboard, Templates, Triggers, Preview, Test Event, Logs
+├── server/          # Express + Mongoose + Nodemailer API
+│   ├── src/
+│   │   ├── config/      # db.js (SRV IPv4 TLS handling), env.js
+│   │   ├── models/      # Template, Trigger, DeliveryLog
+│   │   ├── validators/  # Zod schemas
+│   │   ├── services/    # templateRenderer, conditionEngine, emailService, eventProcessor
+│   │   ├── controllers/
+│   │   ├── routes/
+│   │   ├── middleware/  # validate, errorHandler
+│   │   ├── utils/       # AppError
+│   │   ├── app.js
+│   │   └── server.js
+│   ├── scripts/seed.js
+│   └── tests/api.test.js
+├── docs/
+│   ├── CODE0_LOG.md
+│   └── screenshots/
+└── README.md
+```
+
+## Setup & Multi-Server Portability
+
+Zero hosts are hardcoded. Deploy across local machines, LAN IPs, Render, Railway, Vercel, or VPS purely via environment variables:
+
+### 1. Server (`server/`)
 
 ```powershell
-cd worker
-npm run db:migrate:local
-npm run typecheck
+cd server
+npm install
+Copy-Item .env.example .env
+```
+
+Edit `server/.env`:
+- **Local MongoDB**: `MONGODB_URI=mongodb://127.0.0.1:27017/email_automation`
+- **MongoDB Atlas (`mongodb+srv://`)**: `MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/email_automation?retryWrites=true&w=majority`
+  - `db.js` automatically passes `{ family: 4, autoSelectFamily: false, serverSelectionTimeoutMS: 10000 }` for `mongodb+srv://` URIs to prevent Windows/Node.js TLS Alert 80 issues, while connecting directly for local `mongodb://` URIs.
+- **CORS (`CLIENT_URL`)**: Comma-separated list of allowed origins, e.g.:
+  `CLIENT_URL=http://localhost:5173,https://your-app.vercel.app`
+- **Email Provider**:
+  - Leave `SMTP_HOST`, `SMTP_USER`, and `SMTP_PASS` blank to automatically create a cached **Ethereal** test account (`previewUrl` returned in API responses & Delivery Logs).
+  - Fill `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM` to use Mailtrap, Gmail SMTP, Brevo, Resend, or custom SMTP.
+
+Seed demo data (idempotent) and start the server:
+
+```powershell
+npm run seed
 npm run dev
 ```
 
-In another terminal, start the dashboard:
+Verify connectivity on any new server:
+- `GET http://localhost:5000/api/health` → `{ ok, status, database, emailProvider }` (`503` if DB disconnected)
+- `GET http://localhost:5000/api/health/smtp` → runs `transporter.verify()`
+
+### 2. Client (`client/`)
+
+In a second terminal:
 
 ```powershell
-cd dashboard
+cd client
+npm install
+Copy-Item .env.example .env
+# Set VITE_API_BASE_URL=http://localhost:5000/api (or your deployed API URL)
 npm run dev
 ```
 
-Open:
+Open `http://localhost:5173`.
 
-```text
-http://127.0.0.1:5173
-```
+## API Reference
 
-In another terminal:
+| Method | Endpoint | Purpose | Key Validation & Error Codes |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/health` | Verifies API, MongoDB state, and active `emailProvider` | `200 OK`, `503` if DB disconnected |
+| `GET` | `/api/health/smtp` | Calls `transporter.verify()` for outbound SMTP check | `200 OK`, `503` if unreachable |
+| `GET` | `/api/templates` | List all templates | `200 OK` |
+| `POST` | `/api/templates` | Create template & auto-extract `{{variables}}` | `201 Created`, `400` invalid body, `409` duplicate name |
+| `PUT` | `/api/templates/:id` | Update template & refresh variables | `200 OK`, `400` bad ObjectId, `404` not found |
+| `DELETE` | `/api/templates/:id` | Delete template if unused | `200 OK`, `409 Conflict` if referenced by a trigger |
+| `GET` | `/api/triggers` | List triggers (populated with template metadata) | `200 OK` |
+| `POST` | `/api/triggers` | Create trigger linked to an existing template | `201 Created`, `400` missing `templateId`, `404` template missing |
+| `PATCH` | `/api/triggers/:id` | Update trigger fields or toggle `isActive` | `200 OK`, `400`/`404` |
+| `DELETE` | `/api/triggers/:id` | Delete trigger | `200 OK`, `404` |
+| `POST` | `/api/preview` | Render subject + HTML from `templateId` + `metadata` | `200 OK` (`renderedSubject`, `renderedHtml`, `missingVariables`), `404` |
+| `POST` | `/api/events` | Evaluate active triggers, send emails, log results | `200 OK` (per-trigger summary + `previewUrl`), `400` |
+| `GET` | `/api/logs` | Paginated logs (`status`, `eventName`, `email`, `page`, `limit`) | `200 OK` |
+| `GET` | `/api/stats` | MongoDB aggregation (`sent`, `failed`, `skipped`, `successRate`, `byEvent`) | `200 OK` |
 
-```powershell
-curl.exe -X POST http://localhost:8787/events `
-  -H "Content-Type: application/json" `
-  -d "{\"userId\":\"user_123\",\"eventType\":\"user.signup\",\"metadata\":{\"email\":\"person@example.com\"},\"timestamp\":\"2026-05-01T00:00:00.000Z\"}"
-```
-
-With `EMAIL_PROVIDER_MODE = "gmail"`, emails are sent through the Gmail API using OAuth2 refresh-token credentials.
-
-For local Wrangler development, create `worker/.dev.vars` from `worker/.dev.vars.example` and paste your Gmail OAuth2 credentials:
-
-```powershell
-Copy-Item .dev.vars.example .dev.vars
-```
-
-Then edit `.dev.vars`. Do not commit that file.
-
-## Supported Event Types
-
-- `user.signup`
-- `user.trial_started`
-- `user.trial_ending`
-- `user.subscription_created`
-- `user.subscription_cancelled`
-- `credits.low`
-- `credits.exhausted`
-
-## Production Setup
-
-1. Create a Cloudflare KV namespace and replace `AUTOMATION_STATE` ids in `worker/wrangler.toml`.
-2. Create a Cloudflare Queue named `email-automation-jobs`.
-3. Create a D1 database named `email-automation-db` and replace `database_id` in `worker/wrangler.toml`.
-4. Keep `EMAIL_PROVIDER_MODE = "gmail"`.
-5. Keep `EMAIL_PROVIDER_API_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"`.
-6. Set `EMAIL_FROM_ADDRESS` to the OAuth-authorized Gmail account or a configured Gmail alias.
-7. Store the Gmail OAuth2 credentials as Wrangler secrets:
+## Testing & Build
 
 ```powershell
-cd worker
-npx wrangler secret put GMAIL_CLIENT_ID
-npx wrangler secret put GMAIL_CLIENT_SECRET
-npx wrangler secret put GMAIL_REFRESH_TOKEN
+# Server integration tests (uses MONGODB_TEST_URI if set, else in-memory MongoDB)
+cd server
+npm test
+
+# Client production build
+cd ..\client
+npm run build
 ```
 
-The Gmail OAuth app must include the `https://www.googleapis.com/auth/gmail.send` scope.
+## Known Limitations
 
-8. Store dashboard auth secrets:
+- Single-workspace MVP without authentication or multi-tenant RBAC.
+- In-process event processing rather than a distributed queue (Redis/BullMQ).
+- Defaults to Ethereal test SMTP when `SMTP_HOST`, `SMTP_USER`, and `SMTP_PASS` are omitted.
+- No automated retry backoff for transient SMTP failures.
 
-```powershell
-npx wrangler secret put AUTH_SECRET
-npx wrangler secret put ADMIN_BOOTSTRAP_PASSWORD
-```
+## Engineering Log
 
-`AUTH_SECRET` must be at least 32 characters. `ADMIN_BOOTSTRAP_EMAIL` is configured in `worker/wrangler.toml`; the first successful login with that email/password will create or attach the admin password in D1.
-
-```powershell
-npx wrangler d1 create email-automation-db
-```
-
-Then paste the generated `database_id` into `worker/wrangler.toml` and run:
-
-```powershell
-npm run db:migrate:remote
-```
-
-The D1 config points Wrangler at the root `migrations/` directory.
-
-## Dashboard API Surface
-
-- `GET /triggers`
-- `POST /triggers`
-- `PATCH /triggers`
-- `DELETE /triggers?id=<trigger_id>`
-- `GET /templates`
-- `PATCH /templates`
-- `GET /logs`
-- `POST /preview`
-- `POST /events`
-- `GET /users`
-- `POST /users`
-
-All dashboard API routes except `/health`, `/`, and `/auth/login` require:
-
-```text
-Authorization: Bearer <dashboard_token>
-```
-
-Admin users can register new dashboard users from the Users page. New users are persisted in D1 with a PBKDF2 password hash and salt.
-
-The dashboard routes all API calls through `VITE_API_BASE`.
-
-Default dashboard env:
-
-```text
-VITE_API_BASE=https://cloudflare-email-automation-worker.veeraraghava698.workers.dev
-```
-
-For local Worker testing, temporarily set `dashboard/.env.development` to:
-
-```text
-VITE_API_BASE=http://127.0.0.1:8787
-```
-
-## Deploy Dashboard To Vercel
-
-Use these Vercel project settings:
-
-- Root directory: `dashboard`
-- Framework preset: `Vite`
-- Build command: `npm run build`
-- Install command: `npm ci`
-- Output directory: `dist`
-- Node.js version: `20.x`
-
-Set this environment variable in Vercel:
-
-```text
-VITE_API_BASE=https://cloudflare-email-automation-worker.veeraraghava698.workers.dev
-```
-
-## Event Payload
-
-```json
-{
-  "userId": "user_123",
-  "eventType": "user.signup",
-  "metadata": {
-    "email": "person@example.com"
-  },
-  "timestamp": "2026-05-01T00:00:00.000Z"
-}
-```
-
-`metadata.email`, `metadata.recipientEmail`, `metadata.to`, or `metadata.userEmail` can be used as the recipient address.
+See [docs/CODE0_LOG.md](docs/CODE0_LOG.md).
