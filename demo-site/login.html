@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NovaStore — Sign In (Login Security Alert Demo)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok: #10b981;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      background: #0f172a;
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .brand { font-weight: 700; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+    .pill {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.15);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+    .nav-link {
+      font-size: 13px;
+      font-weight: 600;
+      color: #d1d5db;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      background: transparent;
+      padding: 6px 12px;
+      border-radius: 8px;
+    }
+    .nav-link:hover {
+      background: #1f2937;
+      color: #fff;
+    }
+    .endpoint-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .endpoint-bar input {
+      width: 290px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 28px auto;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 860px) { .container { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    h2 { margin: 0 0 6px; font-size: 18px; }
+    p.sub { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+    form { display: flex; flex-direction: column; gap: 12px; }
+    label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: #d1d5db; }
+    input {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    button.primary:hover { background: var(--accent-hover); }
+    button.primary:disabled { opacity: 0.6; cursor: wait; }
+    button.secondary {
+      background: #1f2937;
+      color: var(--text);
+      border: 1px solid #374151;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary:hover { background: #374151; }
+    .security-note {
+      font-size: 12px;
+      color: #93c5fd;
+      background: rgba(59, 130, 246, 0.1);
+      border: 1px solid rgba(59, 130, 246, 0.25);
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+    .signed-in-box {
+      background: rgba(16, 185, 129, 0.1);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .signed-in-title {
+      color: var(--ok);
+      font-weight: 700;
+      font-size: 16px;
+      margin: 0;
+    }
+    .meta-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 13px;
+      color: #d1d5db;
+    }
+    .meta-list li { margin: 4px 0; }
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #1f2937;
+      color: var(--muted);
+    }
+    .badge.ok { background: rgba(16, 185, 129, 0.15); color: var(--ok); }
+    .badge.err { background: rgba(239, 68, 68, 0.15); color: var(--err); }
+    pre {
+      margin: 8px 0 14px;
+      padding: 12px;
+      background: #030712;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 12px;
+      overflow-x: auto;
+      max-height: 210px;
+    }
+    .section-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .preview-links { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .preview-links a {
+      color: #60a5fa;
+      font-size: 13px;
+      text-decoration: none;
+    }
+    .preview-links a:hover { text-decoration: underline; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-left">
+      <div class="brand">
+        NovaStore <span class="pill">External Client Website</span>
+      </div>
+      <a class="nav-link" href="index.html">&larr; Back to Store</a>
+    </div>
+    <div class="endpoint-bar">
+      <span class="section-label">Webhook Endpoint:</span>
+      <input id="apiUrl" type="url" value="http://localhost:5000/api/events" />
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Left: Sign In Form -->
+    <section class="card">
+      <div id="signInPanel">
+        <h2>Sign In to NovaStore</h2>
+        <p class="sub">
+          Simulates a user logging in. Captures device &amp; timestamp and emits
+          <code>user.login</code> to trigger a Login Security Alert email.
+        </p>
+
+        <form id="loginForm">
+          <label>
+            Email Address
+            <input id="emailInput" name="email" type="email" placeholder="receiver@gmail.com" required />
+          </label>
+          <label>
+            Password
+            <input id="passwordInput" name="password" type="password" placeholder="Enter any demo password" required />
+          </label>
+          <label>
+            Display Name (optional — defaults to email prefix)
+            <input id="nameInput" name="name" type="text" placeholder="Raghava" />
+          </label>
+          <label>
+            Location / City
+            <input id="locationInput" name="location" type="text" value="Visakhapatnam, IN" required />
+          </label>
+
+          <div class="security-note">
+            Privacy guarantee: your password is used only for form UX and is
+            <strong>never</strong> sent to the API, displayed in the inspector, or logged.
+          </div>
+
+          <button id="submitBtn" class="primary" type="submit">
+            Sign In &amp; Send Login Security Alert
+          </button>
+        </form>
+      </div>
+
+      <!-- Confirmation state after sign-in -->
+      <div id="signedInPanel" class="hidden">
+        <div class="signed-in-box">
+          <p class="signed-in-title" id="signedInTitle">Signed in — Login alert sent</p>
+          <ul class="meta-list">
+            <li><strong>Name:</strong> <span id="confirmName"></span></li>
+            <li><strong>Device:</strong> <span id="confirmDevice"></span></li>
+            <li><strong>Location:</strong> <span id="confirmLocation"></span></li>
+            <li><strong>Login Time:</strong> <span id="confirmTime"></span></li>
+          </ul>
+          <button id="signOutBtn" class="secondary" type="button">Sign Out</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Live Webhook Inspector -->
+    <aside class="card">
+      <div class="status-row">
+        <strong>Live Integration Inspector</strong>
+        <span id="statusBadge" class="badge">Idle</span>
+      </div>
+
+      <div class="section-label">1. Outgoing Request Payload</div>
+      <pre id="reqBox">Sign in on the left to inspect the POST /api/events call (password excluded).</pre>
+
+      <div class="section-label">2. Email Automation Server Response</div>
+      <pre id="resBox">Waiting for response...</pre>
+
+      <div id="previewContainer" class="hidden">
+        <div class="section-label">3. Ethereal Preview Links</div>
+        <div id="previewLinks" class="preview-links"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const apiUrlInput = document.getElementById('apiUrl');
+    const loginForm = document.getElementById('loginForm');
+    const submitBtn = document.getElementById('submitBtn');
+    const signInPanel = document.getElementById('signInPanel');
+    const signedInPanel = document.getElementById('signedInPanel');
+    const signedInTitle = document.getElementById('signedInTitle');
+    const confirmName = document.getElementById('confirmName');
+    const confirmDevice = document.getElementById('confirmDevice');
+    const confirmLocation = document.getElementById('confirmLocation');
+    const confirmTime = document.getElementById('confirmTime');
+    const signOutBtn = document.getElementById('signOutBtn');
+    const statusBadge = document.getElementById('statusBadge');
+    const reqBox = document.getElementById('reqBox');
+    const resBox = document.getElementById('resBox');
+    const previewContainer = document.getElementById('previewContainer');
+    const previewLinks = document.getElementById('previewLinks');
+
+    function detectDevice() {
+      const ua = navigator.userAgent || '';
+      let browser = 'Unknown Browser';
+      if (ua.includes('Edg/')) browser = 'Edge';
+      else if (ua.includes('OPR/') || ua.includes('Opera')) browser = 'Opera';
+      else if (ua.includes('Chrome/')) browser = 'Chrome';
+      else if (ua.includes('Firefox/')) browser = 'Firefox';
+      else if (ua.includes('Safari/') && !ua.includes('Chrome/')) browser = 'Safari';
+
+      let os = 'Unknown OS';
+      if (ua.includes('Windows')) os = 'Windows';
+      else if (ua.includes('Mac OS X') || ua.includes('Macintosh')) os = 'macOS';
+      else if (ua.includes('Android')) os = 'Android';
+      else if (ua.includes('iPhone') || ua.includes('iPad')) os = 'iOS';
+      else if (ua.includes('Linux')) os = 'Linux';
+
+      return `${browser} on ${os}`;
+    }
+
+    function formatLoginTime() {
+      return new Date().toLocaleString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        timeZoneName: 'short'
+      });
+    }
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      // Explicitly pick ONLY non-sensitive fields (password is never read or sent)
+      const email = document.getElementById('emailInput').value.trim();
+      const rawName = document.getElementById('nameInput').value.trim();
+      const name = rawName || email.split('@')[0] || 'User';
+      const location = document.getElementById('locationInput').value.trim() || 'Unknown';
+      const device = detectDevice();
+      const loginTime = formatLoginTime();
+
+      const endpoint = apiUrlInput.value.trim();
+      const body = {
+        eventName: 'user.login',
+        metadata: {
+          email,
+          name,
+          device,
+          location,
+          loginTime
+        }
+      };
+
+      reqBox.textContent = JSON.stringify({ method: 'POST', url: endpoint, body }, null, 2);
+      resBox.textContent = 'Sending request...';
+      statusBadge.textContent = 'Sending...';
+      statusBadge.className = 'badge';
+      previewContainer.classList.add('hidden');
+      previewLinks.replaceChildren();
+      submitBtn.disabled = true;
+
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+
+        const data = await res.json();
+        resBox.textContent = JSON.stringify(data, null, 2);
+        statusBadge.textContent = `HTTP ${res.status}`;
+        statusBadge.className = res.ok ? 'badge ok' : 'badge err';
+
+        const results = data.data?.results || data.results || data.deliveries || data.logs || [];
+        const urls = results.map((r) => r.previewUrl).filter(Boolean);
+        if (urls.length > 0) {
+          previewContainer.classList.remove('hidden');
+          urls.forEach((url, idx) => {
+            const a = document.createElement('a');
+            a.href = url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = `Open Login Security Alert Preview #${idx + 1} ->`;
+            previewLinks.appendChild(a);
+          });
+        }
+
+        if (res.ok) {
+          signedInTitle.textContent = `Signed in as ${email} — Login alert sent`;
+          confirmName.textContent = name;
+          confirmDevice.textContent = device;
+          confirmLocation.textContent = location;
+          confirmTime.textContent = loginTime;
+          signInPanel.classList.add('hidden');
+          signedInPanel.classList.remove('hidden');
+        }
+      } catch (err) {
+        statusBadge.textContent = 'Network / CORS Error';
+        statusBadge.className = 'badge err';
+        resBox.textContent = `${err.message}\n\nCheck that:\n1. Your backend is running on port 5000.\n2. This page's origin (${window.location.origin}) is listed in server/.env CLIENT_URL.`;
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    signOutBtn.addEventListener('click', () => {
+      loginForm.reset();
+      document.getElementById('locationInput').value = 'Visakhapatnam, IN';
+      signedInPanel.classList.add('hidden');
+      signInPanel.classList.remove('hidden');
+    });
+  </script>
+</body>
+</html>

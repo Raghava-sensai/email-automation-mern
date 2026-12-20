@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NovaStore — External Website Integration Demo</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok: #10b981;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      background: #0f172a;
+    }
+    .brand { font-weight: 700; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+    .header-left { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .nav-link {
+      font-size: 13px;
+      font-weight: 600;
+      color: #d1d5db;
+      text-decoration: none;
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 8px;
+    }
+    .nav-link:hover { background: #1f2937; color: #fff; }
+    .pill {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.15);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+    }
+    .endpoint-bar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .endpoint-bar input {
+      width: 290px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 28px auto;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 860px) { .container { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .tab {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .tab.active {
+      background: rgba(59, 130, 246, 0.15);
+      color: #fff;
+      border-color: var(--accent);
+    }
+    h2 { margin: 0 0 6px; font-size: 18px; }
+    p.sub { margin: 0 0 16px; color: var(--muted); font-size: 13px; }
+    form { display: flex; flex-direction: column; gap: 12px; }
+    label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: #d1d5db; }
+    input, select, textarea {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+    button.primary:hover { background: var(--accent-hover); }
+    button.primary:disabled { opacity: 0.6; cursor: wait; }
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: #1f2937;
+      color: var(--muted);
+    }
+    .badge.ok { background: rgba(16, 185, 129, 0.15); color: var(--ok); }
+    .badge.err { background: rgba(239, 68, 68, 0.15); color: var(--err); }
+    pre {
+      margin: 8px 0 14px;
+      padding: 12px;
+      background: #030712;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 12px;
+      overflow-x: auto;
+      max-height: 210px;
+    }
+    .section-label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .preview-links { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+    .preview-links a {
+      color: #60a5fa;
+      font-size: 13px;
+      text-decoration: none;
+    }
+    .preview-links a:hover { text-decoration: underline; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-left">
+      <div class="brand">
+        NovaStore <span class="pill">External Client Website</span>
+      </div>
+      <a class="nav-link" href="login.html">Login Page &rarr;</a>
+    </div>
+    <div class="endpoint-bar">
+      <span class="section-label">Webhook Endpoint:</span>
+      <input id="apiUrl" type="url" value="http://localhost:5000/api/events" />
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Left: Simulated External Website Actions -->
+    <section class="card">
+      <div class="tabs">
+        <button class="tab active" data-tab="signup">1. User Signup</button>
+        <button class="tab" data-tab="order">2. Order Checkout</button>
+        <button class="tab" data-tab="credits">3. Low Credits Alert</button>
+        <button class="tab" data-tab="custom">4. Custom Event</button>
+      </div>
+
+      <!-- Tab 1: Signup -->
+      <div id="tab-signup" class="tab-panel">
+        <h2>Create Account</h2>
+        <p class="sub">Simulates a new user registering on this website. Emits <code>user.signup</code>.</p>
+        <form data-event="user.signup">
+          <label>Full Name <input name="name" value="Raghava" required /></label>
+          <label>Email Address <input name="email" type="email" placeholder="receiver@gmail.com" required /></label>
+          <label>Selected Plan
+            <select name="plan">
+              <option value="Starter">Starter</option>
+              <option value="Pro">Pro</option>
+            </select>
+          </label>
+          <button class="primary" type="submit">Sign Up &amp; Trigger Welcome Email</button>
+        </form>
+      </div>
+
+      <!-- Tab 2: Order -->
+      <div id="tab-order" class="tab-panel hidden">
+        <h2>Complete Checkout</h2>
+        <p class="sub">Simulates an e-commerce purchase confirmation. Emits <code>order.completed</code>.</p>
+        <form data-event="order.completed">
+          <label>Customer Name <input name="name" value="Raghava" required /></label>
+          <label>Receipt Email <input name="email" type="email" placeholder="receiver@gmail.com" required /></label>
+          <label>Order ID <input name="orderId" value="ORD-9042" required /></label>
+          <label>Total Amount <input name="amount" value="$49.00" required /></label>
+          <button class="primary" type="submit">Place Order &amp; Send Receipt</button>
+        </form>
+      </div>
+
+      <!-- Tab 3: Low Credits -->
+      <div id="tab-credits" class="tab-panel hidden">
+        <h2>Simulate Credit Usage</h2>
+        <p class="sub">Tests conditional triggers. Try <code>5</code> (sends alert) vs <code>50</code> (skipped). Emits <code>credits.low</code>.</p>
+        <form data-event="credits.low">
+          <label>User Name <input name="name" value="Raghava" required /></label>
+          <label>Notification Email <input name="email" type="email" placeholder="receiver@gmail.com" required /></label>
+          <label>Remaining Credits <input name="credits" type="number" value="5" required /></label>
+          <button class="primary" type="submit">Update Balance &amp; Emit Event</button>
+        </form>
+      </div>
+
+      <!-- Tab 4: Custom Event -->
+      <div id="tab-custom" class="tab-panel hidden">
+        <h2>Custom Event Trigger</h2>
+        <p class="sub">Match any custom trigger name you created in the Email Automation dashboard.</p>
+        <form id="customForm">
+          <label>Event Name <input name="eventName" value="user.signup" required /></label>
+          <label>Metadata (JSON — must include "email")
+            <textarea name="metadata" rows="5">{
+  "email": "receiver@gmail.com",
+  "name": "Raghava"
+}</textarea>
+          </label>
+          <button class="primary" type="submit">Send Custom Event</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Right: Live Webhook Inspector -->
+    <aside class="card">
+      <div class="status-row">
+        <strong>Live Integration Inspector</strong>
+        <span id="statusBadge" class="badge">Idle</span>
+      </div>
+
+      <div class="section-label">1. Outgoing Request Payload</div>
+      <pre id="reqBox">Submit any form on the left to inspect the POST /api/events call.</pre>
+
+      <div class="section-label">2. Email Automation Server Response</div>
+      <pre id="resBox">Waiting for response...</pre>
+
+      <div id="previewContainer" class="hidden">
+        <div class="section-label">3. Ethereal Preview Links</div>
+        <div id="previewLinks" class="preview-links"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const tabs = document.querySelectorAll('.tab');
+    const panels = document.querySelectorAll('.tab-panel');
+    const apiUrlInput = document.getElementById('apiUrl');
+    const statusBadge = document.getElementById('statusBadge');
+    const reqBox = document.getElementById('reqBox');
+    const resBox = document.getElementById('resBox');
+    const previewContainer = document.getElementById('previewContainer');
+    const previewLinks = document.getElementById('previewLinks');
+
+    tabs.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        tabs.forEach((t) => t.classList.remove('active'));
+        panels.forEach((p) => p.classList.add('hidden'));
+        btn.classList.add('active');
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+      });
+    });
+
+    async function emitEvent(eventName, metadata, submitBtn) {
+      const endpoint = apiUrlInput.value.trim();
+      const body = { eventName, metadata };
+
+      reqBox.textContent = JSON.stringify({ method: 'POST', url: endpoint, body }, null, 2);
+      resBox.textContent = 'Sending request...';
+      statusBadge.textContent = 'Sending...';
+      statusBadge.className = 'badge';
+      previewContainer.classList.add('hidden');
+      previewLinks.replaceChildren();
+      submitBtn.disabled = true;
+
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+
+        const data = await res.json();
+        resBox.textContent = JSON.stringify(data, null, 2);
+        statusBadge.textContent = `HTTP ${res.status}`;
+        statusBadge.className = res.ok ? 'badge ok' : 'badge err';
+
+        // Surface any Ethereal preview URLs returned in delivery results
+        const results = data.data?.results || data.results || data.deliveries || data.logs || [];
+        const urls = results.map((r) => r.previewUrl).filter(Boolean);
+        if (urls.length > 0) {
+          previewContainer.classList.remove('hidden');
+          urls.forEach((url, idx) => {
+            const a = document.createElement('a');
+            a.href = url;
+            a.target = '_blank';
+            a.rel = 'noopener noreferrer';
+            a.textContent = `Open Sent Email Preview #${idx + 1} ->`;
+            previewLinks.appendChild(a);
+          });
+        }
+      } catch (err) {
+        statusBadge.textContent = 'Network / CORS Error';
+        statusBadge.className = 'badge err';
+        resBox.textContent = `${err.message}\n\nCheck that:\n1. Your backend is running on port 5000.\n2. This page's origin (${window.location.origin}) is listed in server/.env CLIENT_URL.`;
+      } finally {
+        submitBtn.disabled = false;
+      }
+    }
+
+    // Standard preset forms
+    document.querySelectorAll('form[data-event]').forEach((form) => {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        const metadata = Object.fromEntries(fd.entries());
+        if (metadata.credits !== undefined) metadata.credits = Number(metadata.credits);
+        emitEvent(form.dataset.event, metadata, form.querySelector('button[type="submit"]'));
+      });
+    });
+
+    // Custom JSON event form
+    const customForm = document.getElementById('customForm');
+    customForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const fd = new FormData(customForm);
+      try {
+        const metadata = JSON.parse(fd.get('metadata'));
+        emitEvent(fd.get('eventName').trim(), metadata, customForm.querySelector('button[type="submit"]'));
+      } catch (err) {
+        statusBadge.textContent = 'Invalid JSON';
+        statusBadge.className = 'badge err';
+        resBox.textContent = `Fix JSON syntax before sending: ${err.message}`;
+      }
+    });
+  </script>
+</body>
+</html>
